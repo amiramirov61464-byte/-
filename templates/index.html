@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="snow" id="snow"></div>
+
+    <div class="chat-container">
+        <header class="chat-header">
+            <div class="header-info">
+                <h1>Общий чат</h1>
+                <span class="header-subtitle" id="status-text">онлайн</span>
+            </div>
+            <div class="header-actions">
+                <span id="stats" class="stats-badge">0</span>
+                <button id="theme-toggle" class="icon-btn" title="Сменить тему">
+                    <svg class="sun-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:none;"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41.39.39 1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41.39.39 1.03.39 1.41 0l1.06-1.06z"/></svg>
+                    <svg class="moon-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+                </button>
+                <button id="clear-btn" class="icon-btn clear-btn" title="Очистить историю"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+            </div>
+        </header>
+
+        <div id="messages" class="chat-messages"></div>
+
+        <form id="message-form" class="chat-input-area">
+            <div id="reply-banner" class="reply-banner" style="display: none;">
+                <div class="reply-banner-content">
+                    <span class="reply-banner-author" id="reply-author"></span>
+                    <span class="reply-banner-text" id="reply-text"></span>
+                </div>
+                <button type="button" id="cancel-reply" class="cancel-reply">×</button>
+            </div>
+
+            <input type="text" id="username" class="input-username" placeholder="Имя" maxlength="50" required>
+            
+            <div class="vk-input-box">
+                <div class="vk-input-left">
+                    <button type="button" class="vk-attach-btn" id="attach-btn" title="Прикрепить файл">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                    </button>
+                    <input type="file" id="file-input" style="display: none;" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt">
+                </div>
+
+                <div class="vk-input-center">
+                    <div id="file-preview" class="file-preview" style="display: none;"></div>
+                    <div id="sticker-preview" class="sticker-preview" style="display: none;"></div>
+                    <input type="text" id="message" class="input-message" placeholder="Сообщение..." maxlength="2000" autocomplete="off">
+                </div>
+
+                <div class="vk-input-right">
+                    <button type="button" class="vk-icon-btn" id="sticker-btn" title="Стикеры">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                    </button>
+                    <button type="button" class="vk-icon-btn" id="record-btn" title="Записать голосовое">
+                        <svg class="mic-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                        <svg class="stop-icon" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" style="display:none;"><rect x="6" y="6" width="12" height="12" rx="2" ry="2"/></svg>
+                    </button>
+                    <button type="submit" class="vk-send-btn" id="send-btn" title="Отправить">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div id="sticker-modal" class="sticker-modal" style="display: none;">
+        <div class="sticker-grid">
+            <img src="/static/stickers/1.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/2.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/3.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/4.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/5.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/6.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/7.png" class="sticker-item" alt="sticker">
+            <img src="/static/stickers/8.png" class="sticker-item" alt="sticker">
+        </div>
+    </div>
+
+    <div id="context-menu" class="context-menu" style="display: none;">
+        <div class="ctx-item" data-action="reply">↪ Ответить</div>
+        <div class="ctx-item" data-action="forward">➡ Переслать</div>
+        <div class="ctx-item" data-action="copy">📋 Скопировать</div>
+        <div class="ctx-item" data-action="save">⭐ В избранное</div>
+        <div class="ctx-reactions">
+            <span data-reaction="👍">👍</span>
+            <span data-reaction="❤️">❤️</span>
+            <span data-reaction="😂">😂</span>
+            <span data-reaction="😮">😮</span>
+            <span data-reaction="😢">😢</span>
+            <span data-reaction="🔥">🔥</span>
+        </div>
+    </div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
