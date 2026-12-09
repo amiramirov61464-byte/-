@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Чат</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+                        <div class="sidebar-top">
+                <h2>Чаты</h2>
+                <div class="top-icons">
+                    <button class="icon-btn" onclick="openNewChat()">+</button>
+                </div>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('all', this)">Все</div>
+                <div class="tab" onclick="switchTab('new', this)">Новые</div>
+            </div>
+
+            <div class="chat-list" id="chat-list"></div>
+        </aside>
+
+        <main class="chat-area">
+            <div id="empty-state" class="empty-state">
+                <div class="empty-icon">💬</div>
+                <h2>Выберите чат</h2>
+            </div>
+
+            <div id="active-chat" style="display: none; height: 100%; flex-direction: column;">
+                                <header class="active-chat-header">
+                    <div class="chat-header-left">
+                        <button class="icon-btn back-btn">←</button>
+                        <div class="chat-avatar" id="active-avatar"></div>
+                        <div class="chat-info">
+                            <h2 id="active-title"></h2>
+                            <span class="online-status" id="active-status">был(а) недавно</span>
+                        </div>
+                    </div>
+                </header>
+
+                <div id="messages" class="chat-messages"></div>
+
+                <form id="message-form" class="chat-input-area">
+                    <button type="button" class="icon-btn attach-btn" id="attach-btn">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                    </button>
+                    <input type="file" id="file-input" style="display: none;">
+                    
+                    <div class="input-wrapper">
+                        <div id="file-preview" class="file-preview" style="display: none;"></div>
+                        <input type="text" id="message" class="input-message" placeholder="Сообщение" maxlength="2000" autocomplete="off">
+                    </div>
+
+                    <button type="button" class="icon-btn smile-btn" id="smile-btn">😊</button>
+                                        <button type="submit" class="icon-btn send-btn">
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                    </button>
+                </form>
+                
+                <div id="emoji-picker" class="emoji-picker" style="display: none;">
+                    <span onclick="addEmoji('😀')">😀</span>
+                    <span onclick="addEmoji('😂')">😂</span>
+                    <span onclick="addEmoji('❤️')">❤️</span>
+                    <span onclick="addEmoji('👍')">👍</span>
+                    <span onclick="addEmoji('🔥')">🔥</span>
+                    <span onclick="addEmoji('😢')">😢</span>
+                    <span onclick="addEmoji('😮')">😮</span>
+                    <span onclick="addEmoji('😡')">😡</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="msg-context-menu" class="context-menu" style="display: none;">
+        <div class="ctx-item" onclick="shareMsg()">Поделиться</div>
+        <div class="ctx-item" onclick="copyMsg()">Скопировать</div>
+        <div class="ctx-item reactions">
+            <span onclick="reactMsg('👍')">👍</span>
+            <span onclick="reactMsg('❤️')">❤️</span>
+            <span onclick="reactMsg('😂')">😂</span>
+            <span onclick="reactMsg('🔥')">🔥</span>
+        </div>
+    </div>
+
+    <div id="context-menu" class="context-menu" style="display: none;">
+        <div class="ctx-item danger" onclick="openDeleteConfirm()">Удалить чат</div>
+    </div>
+
+    <div id="delete-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <h2 class="modal-title">Удалить чат?</h2>
+            <div class="modal-actions">
+                <button class="modal-btn cancel-btn" onclick="closeModal('delete-modal')">Отмена</button>
+                <button class="modal-btn delete-btn" onclick="confirmDeleteChat()">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="new-chat-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <h2 class="modal-title">Новый чат</h2>
+            <input type="text" id="new-chat-input" class="modal-input" placeholder="Имя собеседника">
+            <div class="modal-actions">
+                <button class="modal-btn cancel-btn" onclick="closeModal('new-chat-modal')">Отмена</button>
+                <button class="modal-btn" onclick="confirmNewChat()">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>
