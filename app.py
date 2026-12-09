@@ -1,11 +1,9 @@
 import os
 import uuid
 import json
-import time
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 from flask_httpauth import HTTPBasicAuth
-from openai import OpenAI
 from modules import MessageStorage, ChatModule
 from modules.admin import init_admin
 
@@ -20,27 +18,6 @@ app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 storage = MessageStorage(db_path="chat_history.db")
 chat = ChatModule(storage)
 
-# --- НАСТРОЙКА ИИ ---
-client = OpenAI(base_url='http://localhost:11434/v1/', api_key='ollama')
-
-def get_ai_response(user_message):
-    try:
-        response = client.chat.completions.create(
-            model="qwen2:0.5b",
-            messages=[
-                {"role": "system", "content": "не предлогай помощь, отвечай на вопросы и задавай встречные."},
-                {"role": "user", "content": "ты человек, тебя зовут реналь, я твой друг амир. не предлогай помощь!"}
-            ],
-            temperature=0.8,
-            max_tokens=30,
-            stream=False
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        print(f"Ошибка ИИ: {e}")
-        return "Связь пропала."
-
-# --- НАСТРОЙКИ ---
 SETTINGS_FILE = "settings.json"
 def get_settings():
     if os.path.exists(SETTINGS_FILE):
@@ -58,9 +35,6 @@ def verify_password(username, password):
 @app.route("/")
 def index(): return render_template("index.html")
 
-@app.route("/api/settings", methods=["GET"])
-def api_settings(): return jsonify(get_settings())
-
 @app.route("/api/messages", methods=["GET"])
 def get_messages():
     return jsonify(chat.get_history(request.args.get("room_id", "general"), 100))
@@ -75,8 +49,6 @@ def post_message():
     message = request.form.get("message", "")
     
     file_url = None
-    file_name = None
-    file_type = None
     if 'file' in request.files:
         file = request.files['file']
         if file.filename != '':
@@ -84,35 +56,46 @@ def post_message():
             filepath = os.path.join(app.config['UPLOAD_FOLDER'], unique_name)
             file.save(filepath)
             file_url = f"/uploads/{unique_name}"
-            file_name = file.filename
-            if file.content_type.startswith('image/'): file_type = 'image'
-            elif file.content_type.startswith('audio/'): file_type = 'audio'
-            else: file_type = 'file'
 
     try:
-        saved = chat.send_message(room_id, username, message, file_url, file_name, file_type)
+        saved = chat.send_message(room_id, username, message, file_url)
         
-        if ("ии" in room_id.lower() or "ai" in room_id.lower()) and username != "реналь":
-            time.sleep(1)
-            ai_text = get_ai_response(message)
-            if ai_text:
-                chat.send_message(room_id, "реналь", ai_text)
-                
+        # --- БОТ-АВТООТВЕТЧИК ---
+        # Он отвечает только в чате, где вы сами с собой (например, 'амир_амир')
+        parts = room_id.split("_")
+        if len(parts) == 2 and parts[0] == parts[1]:
+            msg_lower = message.lower().strip()
+            reply = None
+            
+            if msg_lower in ["привет", "прив", "ку", "здарова"]:
+                reply = "Привет"
+            elif msg_lower in ["как дела", "как дела?", "как ты", "как ты?"]:
+                reply = "Нормально, у тебя как?"
+            elif msg_lower in ["что делаешь", "что делаешь?", "чем занят", "чем занят?"]:
+                reply = "Ничего, ты?"
+            
+            if reply:
+                chat.send_message(room_id, "Бот", reply)
+        # ------------------------
+
         return jsonify(saved), 201
     except Exception as e:
         return jsonify({"error": str(e)}), 400
+@app.route("/api/messages/<int:msg_id>", methods=["DELETE"])
+def delete_single_message(msg_id):
+    storage.delete_message(msg_id)
+    return jsonify({"status": "deleted"})
 
 @app.route("/api/messages", methods=["DELETE"])
 def clear_messages():
     chat.clear_history(request.args.get("room_id", "general"))
     return jsonify({"status": "cleared"})
 
-@app.route("/api/stats")
-def stats():
-    return jsonify(chat.get_stats(request.args.get("room_id", "general")))
-
-@app.route('/uploads/<name>')
-def download_file(name): return send_from_directory(app.config["UPLOAD_FOLDER"], name)
+@app.route("/api/messages/<int:msg_id>/reaction", methods=["POST"])
+def react_message(msg_id):
+    data = request.get_json()
+    storage.update_reaction(msg_id, data.get("reaction", ""))
+    return jsonify({"status": "ok"})
 
 @app.route("/api/rooms", methods=["GET"])
 def get_rooms(): return jsonify(storage.get_user_rooms(request.args.get("username", "")))
@@ -129,11 +112,8 @@ def delete_room():
     storage.delete_room(data.get("username"), data.get("room_id"))
     return jsonify({"status": "deleted"})
 
-@app.route("/api/messages/<int:msg_id>/reaction", methods=["POST"])
-def react_message(msg_id):
-    data = request.get_json()
-    storage.update_reaction(msg_id, data.get("reaction", ""))
-    return jsonify({"status": "ok"})
+@app.route('/uploads/<name>')
+def download_file(name): return send_from_directory(app.config["UPLOAD_FOLDER"], name)
 
 admin_blueprint = init_admin(storage, get_settings, save_settings)
 @admin_blueprint.route('/')

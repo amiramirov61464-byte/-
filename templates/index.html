@@ -9,10 +9,10 @@
 <body>
     <div class="app-container">
         <aside class="sidebar">
-                        <div class="sidebar-top">
+            <div class="sidebar-top">
                 <h2>Чаты</h2>
                 <div class="top-icons">
-                    <button class="icon-btn" onclick="openNewChat()">+</button>
+                    <button class="icon-btn" onclick="openNewChat()" title="Новый чат">+</button>
                 </div>
             </div>
             
@@ -22,18 +22,22 @@
             </div>
 
             <div class="chat-list" id="chat-list"></div>
+
+            <div class="user-footer" onclick="openProfileModal()">
+                <div class="user-avatar" id="my-avatar">?</div>
+                <div class="user-name" id="my-display-name">Гость</div>
+                <div class="footer-menu-icon">⚙️</div>
+            </div>
         </aside>
 
         <main class="chat-area">
             <div id="empty-state" class="empty-state">
-                <div class="empty-icon">💬</div>
                 <h2>Выберите чат</h2>
             </div>
 
             <div id="active-chat" style="display: none; height: 100%; flex-direction: column;">
-                                <header class="active-chat-header">
+                <header class="active-chat-header">
                     <div class="chat-header-left">
-                        <button class="icon-btn back-btn">←</button>
                         <div class="chat-avatar" id="active-avatar"></div>
                         <div class="chat-info">
                             <h2 id="active-title"></h2>
@@ -56,7 +60,7 @@
                     </div>
 
                     <button type="button" class="icon-btn smile-btn" id="smile-btn">😊</button>
-                                        <button type="submit" class="icon-btn send-btn">
+                    <button type="submit" class="icon-btn send-btn">
                         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
                     </button>
                 </form>
@@ -67,43 +71,45 @@
                     <span onclick="addEmoji('❤️')">❤️</span>
                     <span onclick="addEmoji('👍')">👍</span>
                     <span onclick="addEmoji('🔥')">🔥</span>
-                    <span onclick="addEmoji('😢')">😢</span>
-                    <span onclick="addEmoji('😮')">😮</span>
-                    <span onclick="addEmoji('😡')">😡</span>
                 </div>
             </div>
         </main>
     </div>
 
-    <div id="msg-context-menu" class="context-menu" style="display: none;">
-        <div class="ctx-item" onclick="shareMsg()">Поделиться</div>
-        <div class="ctx-item" onclick="copyMsg()">Скопировать</div>
-        <div class="ctx-item reactions">
+    <div id="msg-context-menu" class="context-menu">
+        <div class="ctx-reactions">
             <span onclick="reactMsg('👍')">👍</span>
             <span onclick="reactMsg('❤️')">❤️</span>
             <span onclick="reactMsg('😂')">😂</span>
             <span onclick="reactMsg('🔥')">🔥</span>
         </div>
+        <div class="ctx-item" onclick="replyMsg()">↪ Ответить</div>
+        <div class="ctx-item" onclick="forwardMsg()">➡ Переслать</div>
+        <div class="ctx-item" onclick="copyMsg()">📋 Скопировать текст</div>
+        <div class="ctx-item danger" onclick="deleteMessage()">🗑 Удалить</div>
     </div>
 
-    <div id="context-menu" class="context-menu" style="display: none;">
-        <div class="ctx-item danger" onclick="openDeleteConfirm()">Удалить чат</div>
+    <div id="chat-context-menu" class="context-menu">
+        <div class="ctx-item" onclick="clearHistory()">🧹 Стереть переписку</div>
+        <div class="ctx-item danger" onclick="deleteChat()">🗑 Удалить чат</div>
     </div>
 
-    <div id="delete-modal" class="modal-overlay" style="display: none;">
+    <div id="profile-modal" class="modal-overlay" style="display: none;">
         <div class="modal-content">
-            <h2 class="modal-title">Удалить чат?</h2>
+            <h2 class="modal-title">Мой профиль</h2>
+            <div class="profile-avatar-preview" id="profile-avatar-preview">?</div>
+            <input type="text" id="profile-name" class="modal-input" placeholder="Ваше имя">
             <div class="modal-actions">
-                <button class="modal-btn cancel-btn" onclick="closeModal('delete-modal')">Отмена</button>
-                <button class="modal-btn delete-btn" onclick="confirmDeleteChat()">Удалить</button>
+                <button class="modal-btn cancel-btn" onclick="closeModal('profile-modal')">Закрыть</button>
+                <button class="modal-btn" onclick="saveProfile()">Сохранить</button>
             </div>
         </div>
     </div>
 
     <div id="new-chat-modal" class="modal-overlay" style="display: none;">
         <div class="modal-content">
-            <h2 class="modal-title">Новый чат</h2>
-            <input type="text" id="new-chat-input" class="modal-input" placeholder="Имя собеседника">
+            <h2 class="modal-title">Новый диалог</h2>
+            <input type="text" id="new-chat-input" class="modal-input" placeholder="Имя собеседника...">
             <div class="modal-actions">
                 <button class="modal-btn cancel-btn" onclick="closeModal('new-chat-modal')">Отмена</button>
                 <button class="modal-btn" onclick="confirmNewChat()">Создать</button>
@@ -112,6 +118,30 @@
     </div>
 
     <div id="toast-container" class="toast-container"></div>
+
+            <div id="msg-context-menu" class="context-menu">
+        <div class="ctx-reactions">
+            <span onclick="reactMsg('👍')">👍</span>
+            <span onclick="reactMsg('❤️')">❤️</span>
+            <span onclick="reactMsg('😂')">😂</span>
+            <span onclick="reactMsg('🔥')">🔥</span>
+        </div>
+        <div class="ctx-item" onclick="replyMsg()">↪ Ответить</div>
+        <div class="ctx-item" onclick="forwardMsg()">➡ Переслать</div>
+        <div class="ctx-item" onclick="copyMsg()">📋 Скопировать текст</div>
+        <div class="ctx-item danger" onclick="deleteMessage()">🗑 Удалить</div>
+    </div>
+
+    <div id="chat-context-menu" class="context-menu">
+        <div class="ctx-item" onclick="clearHistory()">🧹 Стереть переписку</div>
+        <div class="ctx-item danger" onclick="deleteChat()">🗑 Удалить чат</div>
+    </div>
+
+    <div id="chat-context-menu" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 250px; padding: 15px;">
+            <div class="ctx-item danger" onclick="deleteChat()" style="justify-content: center;">🗑 Удалить чат</div>
+        </div>
+    </div>
 
     <script src="/static/script.js"></script>
 </body>

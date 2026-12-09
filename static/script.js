@@ -2,7 +2,8 @@ let currentRoom = null;
 let myUsername = localStorage.getItem("profile_name") || "Гость";
 let allRooms = [];
 let lastMessageId = 0;
-let selectedFile = null;
+let activeTab = 'all';
+let unreadRooms = JSON.parse(localStorage.getItem("unread_rooms") || "[]");
 let contextMenuRoomId = null;
 let contextMsgData = null;
 
@@ -15,72 +16,126 @@ function showToast(msg) {
     setTimeout(() => t.remove(), 3000);
 }
 
+function updateMyProfile() {
+    document.getElementById("my-display-name").textContent = myUsername;
+    document.getElementById("my-avatar").textContent = myUsername.charAt(0).toUpperCase();
+}
+updateMyProfile();
+
+function openProfileModal() {
+    document.getElementById("profile-modal").style.display = "flex";
+    document.getElementById("profile-name").value = myUsername === "Гость" ? "" : myUsername;
+    setTimeout(() => document.getElementById("profile-modal").classList.add("show"), 10);
+}
+
+function closeModal(id) {
+    const m = document.getElementById(id);
+    if (!m) return;
+    m.classList.remove("show");
+    setTimeout(() => m.style.display = "none", 300);
+}
+
+// --- ЗАКРЫТИЕ МЕНЮ ПРИ КЛИКЕ МИМО ---
+document.addEventListener("click", (e) => {
+    if (!e.target.closest('.context-menu')) {
+        const m1 = document.getElementById("msg-context-menu");
+        const m2 = document.getElementById("chat-context-menu");
+        if (m1) m1.style.display = "none";
+        if (m2) m2.style.display = "none";
+    }
+    if (!e.target.closest('.emoji-picker') && !e.target.closest('#smile-btn')) {
+        const ep = document.getElementById("emoji-picker");
+        if (ep) ep.style.display = "none";
+    }
+});
+
+// --- ПОКАЗ МЕНЮ С ПРАВИЛЬНЫМИ КООРДИНАТАМИ ---
+function showMenu(menuId, x, y) {
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+    menu.style.display = "flex";
+    
+    // Сбрасываем координаты, чтобы правильно измерить размер
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    
+    const rect = menu.getBoundingClientRect();
+    const winWidth = window.innerWidth;
+    const winHeight = window.innerHeight;
+
+    // Проверяем, чтобы меню не вылезло за границы экрана
+    let finalX = x;
+    if (x + rect.width > winWidth) finalX = winWidth - rect.width - 10;
+    let finalY = y;
+    if (y + rect.height > winHeight) finalY = winHeight - rect.height - 10;
+
+    menu.style.left = finalX + "px";
+    menu.style.top = finalY + "px";
+}
+
+function saveProfile() {
+    const n = document.getElementById("profile-name").value.trim();
+    if (n) {
+        myUsername = n;
+        localStorage.setItem("profile_name", n);
+        updateMyProfile();
+        loadRooms();
+    }
+    closeModal("profile-modal");
+}
+
+function switchTab(tab, el) {
+    activeTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    renderChatList();
+}
+
 function loadRooms() {
     if (myUsername === "Гость") return;
     fetch(`/api/rooms?username=${myUsername}`).then(res => res.json()).then(rooms => {
-        allRooms = rooms; renderChatList();
+        allRooms = rooms;
+        renderChatList();
     });
 }
 
 function renderChatList() {
     const chatList = document.getElementById("chat-list");
     chatList.innerHTML = "";
-    allRooms.forEach(room => {
+    
+    let filtered = activeTab === 'new' ? allRooms.filter(r => unreadRooms.includes(r.room_id)) : allRooms;
+
+    if (filtered.length === 0) {
+        chatList.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-muted);">Нет чатов</div>';
+        return;
+    }
+
+    filtered.forEach(room => {
         const name = room.contact_name;
         const div = document.createElement("div");
         div.className = `chat-item ${currentRoom === room.room_id ? 'active' : ''}`;
         div.onclick = () => openChat(room.room_id, name);
-        div.addEventListener("contextmenu", (e) => {
+        
+        div.oncontextmenu = function(e) {
             e.preventDefault();
+            e.stopPropagation();
             contextMenuRoomId = room.room_id;
-            const menu = document.getElementById("context-menu");
-            menu.style.display = "block";
-            menu.style.left = e.pageX + "px"; menu.style.top = e.pageY + "px";
-        });
+            showMenu("chat-context-menu", e.clientX, e.clientY);
+            return false;
+        };
+
         div.innerHTML = `
-            <div class="chat-avatar" style="background: #4a88f7">${name.charAt(0).toUpperCase()}</div>
+            <div class="chat-avatar">${name.charAt(0).toUpperCase()}</div>
             <div class="chat-info-preview"><div class="chat-title-preview">${name}</div></div>
         `;
         chatList.appendChild(div);
     });
 }
 
-document.addEventListener("click", () => {
-    document.getElementById("context-menu").style.display = "none";
-    document.getElementById("msg-context-menu").style.display = "none";
-    document.getElementById("emoji-picker").style.display = "none";
-});
-
-function openDeleteConfirm() {
-    document.getElementById("context-menu").style.display = "none";
-    document.getElementById("delete-modal").style.display = "flex";
-    setTimeout(() => document.getElementById("delete-modal").classList.add("show"), 10);
-}
-
-async function confirmDeleteChat() {
-    if (!contextMenuRoomId) return;
-    closeModal("delete-modal");
-    await fetch("/api/rooms", {
-        method: "DELETE", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: myUsername, room_id: contextMenuRoomId })
-    });
-    if (currentRoom === contextMenuRoomId) {
-        currentRoom = null;
-        document.getElementById("active-chat").style.display = "none";
-        document.getElementById("empty-state").style.display = "flex";
-    }
-    loadRooms();
-}
-
 function openNewChat() {
     if (myUsername === "Гость") return showToast("Заполните профиль!");
     document.getElementById("new-chat-modal").style.display = "flex";
     setTimeout(() => document.getElementById("new-chat-modal").classList.add("show"), 10);
-}
-
-function closeModal(id) {
-    const m = document.getElementById(id);
-    m.classList.remove("show"); setTimeout(() => m.style.display = "none", 300);
 }
 
 async function confirmNewChat() {
@@ -92,15 +147,20 @@ async function confirmNewChat() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: myUsername, room_id: roomId, contact_name: target })
     });
-    loadRooms(); openChat(roomId, target);
+    loadRooms();
+    openChat(roomId, target);
 }
 
 function openChat(roomId, title) {
     currentRoom = roomId;
+    unreadRooms = unreadRooms.filter(id => id !== roomId);
+    localStorage.setItem("unread_rooms", JSON.stringify(unreadRooms));
+    
     document.getElementById("empty-state").style.display = "none";
     document.getElementById("active-chat").style.display = "flex";
     document.getElementById("active-title").textContent = title;
     document.getElementById("active-avatar").textContent = title.charAt(0).toUpperCase();
+    renderChatList();
     loadHistory();
 }
 
@@ -121,7 +181,8 @@ function renderMessage(msg) {
     const div = document.createElement("div");
     div.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
     
-    let fileHtml = msg.file_url ? `<div style="margin-top:5px;"><a href="${msg.file_url}" target="_blank" style="color:var(--accent);">📎 Файл</a></div>` : '';
+    let fileHtml = msg.file_url ? `<div style="margin-top:5px;"><a href="${msg.file_url}" target="_blank" style="color:var(--accent);">📎 Скачать файл</a></div>` : '';
+    let reactionHtml = msg.reaction ? `<div class="msg-reaction">${msg.reaction}</div>` : '';
     
     div.innerHTML = `
         <div class="msg-bubble">
@@ -129,15 +190,93 @@ function renderMessage(msg) {
             ${msg.message ? `<div class="msg-text">${msg.message}</div>` : ''}
             ${fileHtml}
         </div>
+        ${reactionHtml}
     `;
-    div.addEventListener("contextmenu", (e) => {
-        e.preventDefault(); contextMsgData = msg;
-        const menu = document.getElementById("msg-context-menu");
-        menu.style.display = "flex"; menu.style.left = e.pageX + "px"; menu.style.top = e.pageY + "px";
-    });
+
+    div.oncontextmenu = function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        contextMsgData = msg;
+        showMenu("msg-context-menu", e.clientX, e.clientY);
+        return false;
+    };
+
     document.getElementById("messages").appendChild(div);
 }
 
+// --- ДЕЙСТВИЯ С СООБЩЕНИЯМИ ---
+function replyMsg() {
+    if (contextMsgData) {
+        document.getElementById("message").value = `@${contextMsgData.username}: ${contextMsgData.message} `;
+        document.getElementById("message").focus();
+    }
+    document.getElementById("msg-context-menu").style.display = "none";
+}
+
+function forwardMsg() {
+    if (contextMsgData) {
+        navigator.clipboard.writeText(contextMsgData.message);
+        showToast("Текст скопирован для пересылки!");
+    }
+    document.getElementById("msg-context-menu").style.display = "none";
+}
+
+function copyMsg() {
+    if (contextMsgData && contextMsgData.message) {
+        navigator.clipboard.writeText(contextMsgData.message);
+        showToast("Текст скопирован!");
+    }
+    document.getElementById("msg-context-menu").style.display = "none";
+}
+
+async function reactMsg(emoji) {
+    if (contextMsgData) {
+        await fetch(`/api/messages/${contextMsgData.id}/reaction`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reaction: emoji })
+        });
+        loadHistory();
+    }
+    document.getElementById("msg-context-menu").style.display = "none";
+}
+
+async function deleteMessage() {
+    if (contextMsgData && confirm("Удалить это сообщение?")) {
+        await fetch(`/api/messages/${contextMsgData.id}`, { method: "DELETE" });
+        loadHistory();
+        showToast("Сообщение удалено");
+    }
+    document.getElementById("msg-context-menu").style.display = "none";
+}
+
+// --- ДЕЙСТВИЯ С ЧАТАМИ ---
+async function clearHistory() {
+    if (contextMenuRoomId && confirm("Стереть всю переписку?")) {
+        await fetch(`/api/messages?room_id=${contextMenuRoomId}`, { method: "DELETE" });
+        if (currentRoom === contextMenuRoomId) loadHistory();
+        showToast("Переписка стерта");
+    }
+    document.getElementById("chat-context-menu").style.display = "none";
+}
+
+async function deleteChat() {
+    if (contextMenuRoomId && confirm("Удалить этот чат?")) {
+        await fetch("/api/rooms", {
+            method: "DELETE", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: myUsername, room_id: contextMenuRoomId })
+        });
+        if (currentRoom === contextMenuRoomId) {
+            currentRoom = null;
+            document.getElementById("active-chat").style.display = "none";
+            document.getElementById("empty-state").style.display = "flex";
+        }
+        loadRooms();
+        showToast("Чат удален");
+    }
+    document.getElementById("chat-context-menu").style.display = "none";
+}
+
+// --- ЭМОДЗИ И ОТПРАВКА ---
 document.getElementById("smile-btn").addEventListener("click", (e) => {
     e.stopPropagation();
     const picker = document.getElementById("emoji-picker");
@@ -147,7 +286,8 @@ document.getElementById("smile-btn").addEventListener("click", (e) => {
 function addEmoji(emoji) {
     const input = document.getElementById("message");
     input.value += emoji;
-    document.getElementById("emoji-picker").style.display = "none"; input.focus();
+    document.getElementById("emoji-picker").style.display = "none";
+    input.focus();
 }
 
 document.getElementById("attach-btn").addEventListener("click", () => document.getElementById("file-input").click());
@@ -160,32 +300,30 @@ document.getElementById("file-input").addEventListener("change", (e) => {
     }
 });
 
-// ИСПРАВЛЕННЫЙ ОТПРАВЩИК
 document.getElementById("message-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = document.getElementById("message");
     const text = input.value.trim();
     if ((!text && !selectedFile) || !currentRoom) return;
 
-    // Мгновенно очищаем поле, чтобы не было соблазна нажать еще раз
     input.value = ""; 
-    const currentText = text;
-    const currentFile = selectedFile;
-    selectedFile = null;
-    document.getElementById("file-preview").style.display = "none";
-    document.getElementById("file-input").value = "";
 
     const formData = new FormData();
     formData.append("room_id", currentRoom);
     formData.append("username", myUsername);
-    formData.append("message", currentText);
-    if (currentFile) formData.append("file", currentFile);
+    formData.append("message", text);
+    if (selectedFile) formData.append("file", selectedFile);
 
     const res = await fetch("/api/messages", { method: "POST", body: formData });
     if (res.ok) {
+        selectedFile = null;
+        document.getElementById("file-preview").style.display = "none";
+        document.getElementById("file-input").value = "";
+        
         const saved = await res.json();
         renderMessage(saved);
         lastMessageId = saved.id; 
+        
         const msgs = document.getElementById("messages");
         msgs.scrollTop = msgs.scrollHeight;
     }
@@ -203,6 +341,6 @@ setInterval(async () => {
         const msgs = document.getElementById("messages");
         msgs.scrollTop = msgs.scrollHeight;
     }
-}, 2000);
+}, 3000);
 
 loadRooms();
